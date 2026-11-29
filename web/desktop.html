@@ -1,0 +1,95 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hobab</title><link rel="stylesheet" href="common.css">
+<style>
+body{height:100vh;overflow:hidden;display:grid;grid-template-columns:220px 1fr}
+aside{background:var(--side);border-inline-end:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 20px;font-size:17px;font-weight:700}
+.logo{width:28px;height:28px;border-radius:50% 50% 50% 50%/55% 55% 45% 45%;background:radial-gradient(circle at 32% 28%,#fff 0 8%,#9a9aa4 22%,#2c2c33 75%);border:1px solid #888}
+nav button{display:flex;gap:10px;width:100%;padding:10px 12px;border-radius:12px;color:var(--mute);border:1px solid transparent;transition:.35s var(--ease);margin-bottom:3px}
+nav button.on{background:var(--card2);border-color:var(--line);color:var(--text)}
+nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;align-self:center}
+.who{margin-top:auto;padding:12px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+main{overflow-y:auto;padding:22px 26px 40px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
+h1{font-size:21px}
+.status{border:1px solid var(--line);border-radius:30px;padding:6px 14px;background:var(--card)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.stat b{display:block;font-size:26px;line-height:1.5;font-variant-numeric:tabular-nums}
+.hero{display:grid;grid-template-columns:minmax(200px,1fr) minmax(240px,1fr);gap:18px;align-items:center}
+#bubble{width:100%;height:270px;display:block}
+label{display:block;margin:12px 0 5px;color:var(--mute);font-size:12px}
+#chart{width:100%;height:110px;display:block}
+.qr{background:#fff;border-radius:18px;padding:8px;width:100%;aspect-ratio:1;margin:14px 0;display:block;animation:in .5s var(--ease)}
+.url{direction:ltr;text-align:center;font:12px Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+.client{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);animation:in .5s var(--ease)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:15px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border:0}.row>.field{max-width:280px}.row>.seg{min-width:220px}
+.narrow{max-width:720px;display:flex;flex-direction:column;gap:14px}
+.alert{border-color:var(--bad);margin-bottom:14px}
+[hidden]{display:none!important}
+@media(max-width:1060px){.grid{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
+</style></head><body>
+<aside><div class="brand"><span class="logo"></span><span data-t="app"></span></div>
+<nav>
+<button data-p="player" class="on"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg><span data-t="player"></span></button>
+<button data-p="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-t="settings"></span></button>
+<button data-p="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.01"/></svg><span data-t="about"></span></button>
+</nav>
+<div class="who"><div id="devname"></div><div class="small mute" data-t="thispc"></div></div></aside>
+<main>
+<header><h1 id="title"></h1><span class="status"><span class="dot" id="dot"></span><span id="statustext"></span></span></header>
+<div class="card alert" id="alert" hidden></div>
+
+<section id="player" class="grid enter">
+ <div class="col enter">
+  <div class="stats">
+   <div class="card"><div class="small mute" data-t="devices"></div><div class="stat"><b id="sDev">0</b></div></div>
+   <div class="card"><div class="small mute" data-t="delay"></div><div class="stat"><b id="sDelay">—</b></div></div>
+   <div class="card"><div class="small mute" data-t="drops"></div><div class="stat"><b id="sDrop">0</b></div></div>
+  </div>
+  <div class="card hero"><canvas id="bubble"></canvas>
+   <div>
+    <label data-t="mode"></label><div class="seg" id="mode"><button data-v="audio" data-t="mAudio"></button><button data-v="mic" data-t="mMic"></button><button data-v="both" data-t="mBoth"></button></div>
+    <label data-t="quality"></label><div class="seg" id="quality"><button data-v="high" data-t="qH"></button><button data-v="medium" data-t="qM"></button><button data-v="low" data-t="qL"></button></div>
+    <label data-t="capture" for="capture"></label><select class="field" id="capture"></select>
+    <label data-t="micout" for="micout"></label><select class="field" id="micout"></select>
+    <div class="small mute" data-t="michint" style="margin-top:7px"></div>
+   </div></div>
+  <div class="card"><h2 data-t="levelchart"></h2><canvas id="chart"></canvas></div>
+  <div class="card"><h2 data-t="connected"></h2><div id="clients"></div></div>
+ </div>
+ <div class="col enter">
+  <div class="card"><h2 data-t="connect"></h2>
+   <div class="seg" id="link"><button data-v="wifi" data-t="wifi"></button><button data-v="usb">USB</button></div>
+   <select class="field" id="ips" style="margin-top:10px" dir="ltr"></select>
+   <button class="btn primary" id="usbgo" style="margin-top:10px;width:100%" data-t="usbgo"></button>
+   <div class="small" id="usbmsg" role="status" style="margin-top:8px"></div>
+   <img class="qr" id="qr" alt="QR code">
+   <div class="url" id="url"></div>
+   <button class="btn" id="copy" style="width:100%;margin-top:10px" data-t="copy"></button>
+   <p class="small mute" style="margin-top:12px" id="hint"></p></div>
+ </div>
+</section>
+
+<section id="settings" class="narrow enter" hidden>
+ <div class="card">
+  <div class="row"><span data-t="language"></span><div class="seg" id="lang"><button data-v="fa">فارسی</button><button data-v="en">English</button></div></div>
+  <div class="row"><label for="name" data-t="devicename" style="margin:0;font-size:14px;color:var(--text)"></label><input class="field" id="name" maxlength="40" dir="auto"></div>
+  <div class="row"><span data-t="dark"></span><input type="checkbox" class="switch" data-k="dark"></div>
+  <div class="row"><span data-t="tray"></span><input type="checkbox" class="switch" data-k="minimize_tray"></div>
+  <div class="row"><span data-t="autostart"></span><input type="checkbox" class="switch" data-k="autostart"></div>
+ </div>
+ <div class="card">
+  <div class="row"><span><span data-t="cont"></span><br><span class="small mute" data-t="contd"></span></span><input type="checkbox" class="switch" data-k="continuous"></div>
+  <div class="row"><label for="adb" style="margin:0"><span data-t="adb"></span><br><span data-t="adbd"></span></label><input class="field" id="adb" dir="ltr" placeholder="C:\scrcpy\adb.exe"></div>
+  <div class="row"><span><span data-t="reset"></span><br><span class="small mute" data-t="resetd"></span></span><button class="btn" id="reset" data-t="resetbtn"></button></div>
+ </div>
+</section>
+
+<section id="about" class="narrow enter" hidden>
+ <div class="card" style="text-align:center;padding:34px"><span class="logo" style="display:inline-block;width:70px;height:70px"></span>
+  <h1 data-t="app"></h1><p class="mute">v<span id="ver"></span></p><p data-t="aboutd" style="margin-top:12px"></p></div>
+</section>
+</main>
+<script src="bubble.js"></script><script src="desktop.js"></script></body></html>

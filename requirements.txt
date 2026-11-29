@@ -1,0 +1,6 @@
+numpy
+cryptography
+PyAudioWPatch
+pywebview
+pystray
+Pillow

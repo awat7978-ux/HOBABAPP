@@ -1,0 +1,50 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="common.css">
+<style>
+main{max-width:460px;margin:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#bubble{width:100%;height:260px;display:block}
+.big{width:100%;padding:15px;font-size:16px;border-radius:18px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#graph{width:100%;height:90px;display:block}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:10px}.nums b{display:block;font-size:17px}
+input[type=range]{width:100%;appearance:none;height:8px;border-radius:8px;background:var(--card2);margin:12px 0 4px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:28px;height:28px;border-radius:28px;background:#fff}
+label{display:block;color:var(--mute);font-size:12px;margin:10px 0 5px}
+[hidden]{display:none!important}
+</style></head><body><main class="enter">
+<header><div><b id="pc">حباب</b><div class="small mute"><span class="dot" id="dot"></span><span id="status"></span></div></div><button class="btn" id="lang">EN</button></header>
+<div><canvas id="bubble"></canvas><button class="btn primary big" id="play"></button></div>
+<div class="card" id="pair"><p class="small mute" data-t="pairhelp"></p><label for="link" data-t="link"></label><input class="field" id="link" dir="ltr" autocomplete="off" placeholder="https://192.168.1.5:8765/#…"></div>
+<div class="card" id="micCard" hidden><div class="row"><span data-t="mic"></span><input type="checkbox" class="switch" id="mic"></div></div>
+<div class="card"><div class="row"><h2 style="margin:0" data-t="health"></h2><span class="small" id="health"></span></div><canvas id="graph" style="margin-top:10px"></canvas>
+<div class="nums"><div><b id="nRate">0</b><span class="small mute">kbps</span></div><div><b id="nDelay">—</b><span class="small mute" data-t="delay"></span></div><div><b id="nGap">0</b><span class="small mute" data-t="gaps"></span></div></div></div>
+<div class="card"><label data-t="quality" style="margin-top:0"></label><div class="seg" id="quality"><button data-v="high" data-t="qH"></button><button data-v="medium" data-t="qM"></button><button data-v="low" data-t="qL"></button></div>
+<label data-t="buffer"></label><div class="seg" id="buffer"><button data-v="60" data-t="bFast"></button><button data-v="120" data-t="bMid"></button><button data-v="250" data-t="bSafe"></button></div>
+<label for="vol" data-t="volume"></label><input type="range" id="vol" min="0" max="100">
+<label for="name" data-t="name"></label><input class="field" id="name" maxlength="40" dir="auto"></div>
+<div class="card" id="batt"><p class="small mute" data-t="batt"></p><button class="btn big" id="battbtn" data-t="battbtn" style="margin-top:10px;font-size:14px"></button></div>
+</main><script src="bubble.js"></script><script>
+const L={fa:{start:'اتصال',stop:'قطع اتصال',off:'قطع',connecting:'در حال اتصال…',on:'متصل',fail:'وصل نمی‌شود. QR را دوباره اسکن کنید.',pairhelp:'QR کامپیوتر را با دوربین گوشی اسکن کنید و در صفحه‌ی باز شده «باز کردن در برنامه» را بزنید. یا لینک را اینجا بچسبانید.',link:'لینک اتصال',badlink:'لینک درست نیست.',mic:'میکروفون گوشی برای کامپیوتر',health:'وضعیت انتقال',good:'بدون اختلال',unstable:'کمی اختلال',poor:'اختلال زیاد',waiting:'منتظر اتصال',silent:'کامپیوتر ساکت است',delay:'بافر (ms)',gaps:'قطعی',quality:'کیفیت',qH:'عالی',qM:'متوسط',qL:'کم',buffer:'تعادل تأخیر و پایداری',bFast:'کم‌تأخیر',bMid:'متعادل',bSafe:'پایدار',volume:'بلندی صدای حباب',name:'نام این گوشی (از اتصال بعدی)',batt:'اگر با صفحه‌ی خاموش قطع شد، در تنظیمات باتریِ برنامه گزینه‌ی «بدون محدودیت» را انتخاب کنید.',battbtn:'باز کردن تنظیمات برنامه',audioerr:'خطای پخش صدا',micerr:'میکروفون در دسترس نیست'},
+en:{start:'Connect',stop:'Disconnect',off:'Disconnected',connecting:'Connecting…',on:'Connected',fail:"Can't connect. Scan the QR again.",pairhelp:'Scan the PC QR with your camera, then tap “Open in app” on the page. Or paste the link here.',link:'Pairing link',badlink:'Invalid link.',mic:'Use phone as PC mic',health:'Stream health',good:'Stable',unstable:'Slight glitches',poor:'Unstable',waiting:'Waiting',silent:'PC is silent',delay:'Buffer (ms)',gaps:'Gaps',quality:'Quality',qH:'High',qM:'Medium',qL:'Low',buffer:'Delay vs. stability',bFast:'Fast',bMid:'Balanced',bSafe:'Stable',volume:'Hobab volume',name:'Phone name (next connect)',batt:'If it stops with the screen off, set the app battery usage to “Unrestricted”.',battbtn:'Open app settings',audioerr:'Audio playback error',micerr:'Microphone unavailable'}};
+const $=s=>document.querySelector(s),bubble=new Bubble($('#bubble'));
+let S=JSON.parse(App.state()),T,hist=Array(60).fill(0),bad=Array(60).fill(0),lastGap=0;
+function text(){T=L[S.lang];const h=document.documentElement;h.lang=S.lang;h.dir=S.lang==='fa'?'rtl':'ltr';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t]);$('#lang').textContent=S.lang==='fa'?'EN':'فا'}
+segment($('#quality'),v=>App.set('quality',v));segment($('#buffer'),v=>App.set('buffer',v));
+$('#vol').value=S.volume;$('#vol').oninput=e=>App.set('volume',e.target.value);
+$('#name').value=S.name;$('#name').onchange=e=>App.set('name',e.target.value.trim());$('#link').value=S.link;
+$('#lang').onclick=()=>{S.lang=S.lang==='fa'?'en':'fa';App.set('lang',S.lang);text();paint()};
+$('#play').onclick=()=>{if(S.running)App.stop();else if(!App.start($('#link').value))$('#status').textContent=T.badlink};
+$('#mic').onchange=e=>{App.mic(e.target.checked);e.target.checked=S.mic};
+$('#battbtn').onclick=()=>App.battery();
+let shown='';
+function paint(){const st=!S.running?'off':S.connected?'on':S.error==='connect'?'fail':'connecting';
+  $('#status').textContent=S.error==='audio'?T.audioerr:S.error==='mic'?T.micerr:T[st];$('#dot').className='dot '+(st==='on'?'ok':st==='connecting'?'warn':st==='fail'?'bad':'');
+  $('#pc').textContent=S.pc||'حباب';$('#play').textContent=S.running?T.stop:T.start;$('#pair').hidden=S.running;$('#batt').hidden=S.battery;
+  $('#micCard').hidden=!S.connected||S.mode==='audio';$('#mic').checked=S.mic;$('#nRate').textContent=S.kbps;$('#nDelay').textContent=S.connected&&S.kbps?S.buffer:'—';$('#nGap').textContent=S.gaps}
+setInterval(()=>{const wasLink=S.link,lang=S.lang;S=JSON.parse(App.state());S.lang=lang;if(S.link!==wasLink)$('#link').value=S.link;
+  bubble.set(S.level);const k=S.quality+S.base;if(k!==shown){shown=k;$('#quality').set(S.quality);$('#buffer').set(String(S.base))}paint()},100);
+setInterval(()=>{const total=S.gaps+S.dropped,fresh=Math.max(0,total-lastGap);lastGap=total;hist.push(S.kbps);hist.shift();bad.push(fresh);bad.shift();
+  const n=bad.slice(-10).reduce((a,b)=>a+b,0),h=!S.connected?['waiting','']:!S.kbps?['silent','']:n===0&&S.rtt<150?['good','ok']:n<4?['unstable','warn']:['poor','bad'];
+  $('#health').innerHTML='<span class="dot '+h[1]+'"></span>';$('#health').append(T[h[0]]);chart($('#graph'),hist,1700,bad)},1000);
+text();paint();
+</script></body></html>
