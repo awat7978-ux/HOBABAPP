@@ -25,7 +25,7 @@ public class AudioService extends Service {
 
     /** Read by the UI (same process). */
     static final class State {
-        static volatile boolean running, connected, micOn, micAllowed;
+        static volatile boolean running, connected, micOn, micAllowed, usb;
         static volatile String pc = "", mode = "audio", error = "";
         static volatile int kbps, rtt, buffer, gaps, dropped;
         static volatile float level, volume = 1f;
@@ -79,7 +79,7 @@ public class AudioService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, AudioService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_drop)
-                .setContentTitle("حباب · Hobab").setContentText(mic ? "صدا و میکروفون فعال است" : "اتصال صدا فعال است")
+                .setContentTitle("Hobab").setContentText(mic ? "صدا و میکروفون فعال است" : "اتصال صدا فعال است")
                 .setContentIntent(open).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "توقف · Stop", stop).build()).build();
         if (Build.VERSION.SDK_INT >= 29) {
@@ -104,10 +104,15 @@ public class AudioService extends Service {
     // ---- network ----
     private void network(Session s) {
         int fails = 0;
+        Link target = s.link;
         while (s.alive) {
-            try (WsClient ws = new WsClient(s.link, s.name)) {
-                s.ws = ws; fails = 0;
+            try (WsClient ws = WsClient.open(target, s.name)) {
+                s.ws = ws; fails = 0; State.usb = ws.viaUsb;
                 if (!s.alive) break;
+                if (!target.url().equals(s.link.url())) {      // found at a new address: remember it
+                    s.link = target;
+                    getSharedPreferences("hobab", MODE_PRIVATE).edit().putString("link", target.url()).apply();
+                }
                 State.connected = true; State.error = "";
                 ws.text("{\"t\":\"quality\",\"q\":\"" + State.quality + "\"}");
                 ws.text("{\"t\":\"listen\",\"on\":true}");
@@ -130,16 +135,27 @@ public class AudioService extends Service {
                     if (now - since >= 1000) { State.kbps = (int) (bytes * 8L / (now - since)); bytes = 0; since = now; }
                 }
             } catch (Exception e) {
-                if (s.alive) State.error = ++fails > 3 ? "connect" : "";
+                if (s.alive) {
+                    fails++;
+                    boolean auth = e instanceof javax.net.ssl.SSLHandshakeException || "rejected".equals(e.getMessage());
+                    State.error = auth ? "rescan" : fails > 3 ? "connect" : "";   // wrong key or other PC: QR must be scanned again
+                }
             }
-            s.ws = null; State.connected = false; State.kbps = 0; State.level = 0; jitter.clear();
+            s.ws = null; State.connected = false; State.usb = false; State.kbps = 0; State.level = 0; jitter.clear();
             if (s.alive) SystemClock.sleep(Math.min(4000, 500 * Math.max(1, fails)));
+            // Alternate between the saved address and wherever the PC answers from now.
+            target = s.link;
+            if (s.alive && fails % 2 == 1 && !s.link.isUsb()) {
+                Link found = Discovery.find(s.link, Discovery.broadcastTargets());
+                if (found != null) target = found;
+            }
         }
     }
 
     private void onJson(Session s, JSONObject m) {
         switch (m.optString("t")) {
             case "config":
+                getSharedPreferences("hobab", MODE_PRIVATE).edit().putString("pc", m.optString("name")).apply();
                 State.pc = m.optString("name"); State.mode = m.optString("mode", "audio");
                 if (State.mode.equals("audio") && State.micOn) setMic(false);
                 break;

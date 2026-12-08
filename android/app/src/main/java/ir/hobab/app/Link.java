@@ -9,6 +9,12 @@ final class Link {
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{8,64}");
     private Link(String h, int p, String k, String c) { host = h; port = p; key = k; pin = c; }
 
+    Link at(String newHost, int newPort) { return new Link(newHost, newPort, key, pin); }
+
+    boolean isUsb() { return host.equals("localhost") || host.equals("127.0.0.1"); }
+
+    String url() { return "https://" + host + ":" + port + "/#" + key + "~" + pin; }
+
     static Link parse(String s) {
         try {
             URI u = new URI(s.trim());

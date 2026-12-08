@@ -84,22 +84,26 @@ def find_adb(custom=""):
     if local.is_file(): return str(local)
     return shutil.which("adb") or ""
 
-def usb_connect(port, custom=""):
-    """Only 'devices' and 'reverse'; never kill-server."""
-    adb = find_adb(custom)
+def usb_connect(port, custom="", adb=None):
+    """Only 'devices' and 'reverse'; never kill-server. Safe to call every few seconds."""
+    adb = adb or find_adb(custom)
     if not adb: return {"ok": False, "code": "no_adb"}
     def run(*a):
         return subprocess.run([adb, *a], capture_output=True, text=True, timeout=15, creationflags=NOWIN)
     try:
-        rows = [l.split() for l in run("devices").stdout.splitlines()[1:] if l.strip()]
+        out = run("devices").stdout.splitlines()
+        # adb may print "* daemon started" lines before the list
+        start = next((i for i, l in enumerate(out) if l.startswith("List of devices")), -1)
+        rows = [l.split() for l in out[start + 1:] if l.strip() and not l.startswith("*")]
         ready = [r[0] for r in rows if len(r) > 1 and r[1] == "device"]
-        if not ready:
-            return {"ok": False, "code": "unauthorized" if any("unauthorized" in r for r in rows) else "no_device"}
-        # prefer a cable device over wireless-adb entries (ip:port)
-        serial = sorted(ready, key=lambda s: ":" in s)[0]
-        if ":" in serial: return {"ok": False, "code": "no_device"}
-        r = run("-s", serial, "reverse", f"tcp:{port}", f"tcp:{port}")
-        if r.returncode: return {"ok": False, "code": "failed", "detail": r.stderr.strip()}
+        cable = [x for x in ready if ":" not in x and "._adb" not in x]      # skip wireless adb
+        if not cable:
+            bad = {r[1] for r in rows if len(r) > 1}
+            return {"ok": False, "code": "unauthorized" if "unauthorized" in bad else "no_device"}
+        serial = cable[0]
+        if f"tcp:{port}" not in run("-s", serial, "reverse", "--list").stdout:
+            r = run("-s", serial, "reverse", f"tcp:{port}", f"tcp:{port}")
+            if r.returncode: return {"ok": False, "code": "failed", "detail": r.stderr.strip()}
         return {"ok": True, "serial": serial}
     except (OSError, subprocess.TimeoutExpired) as e:
         return {"ok": False, "code": "failed", "detail": str(e)}
