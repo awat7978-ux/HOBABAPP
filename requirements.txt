@@ -4,3 +4,4 @@ PyAudioWPatch
 pywebview
 pystray
 Pillow
+pyvirtualcam

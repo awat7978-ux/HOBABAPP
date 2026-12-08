@@ -1,32 +1,47 @@
 """Dependency-free HTTPS + WebSocket server (asyncio).
 LAN port  : HTTPS, phone page + /ws (needs pairing key)
 Admin port: HTTP bound to 127.0.0.1 only, desktop dashboard"""
-import asyncio, base64, hashlib, json, os, secrets, socket, ssl, struct, sys, time
+import asyncio, base64, hashlib, ipaddress, json, os, secrets, socket, ssl, struct, sys, time
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 import numpy as np
-import audio, qr, system
+import audio, camera, qr, system
 
-VERSION = "1.1.0"
+VERSION = "1.5.0"
 ROOT = Path(__file__).parent / "web"
 DEFAULTS = {"lang": "fa", "name": socket.gethostname(), "dark": True, "minimize_tray": True,
             "autostart": False, "continuous": False, "mode": "audio", "quality": "high",
-            "capture": "", "mic_output": "", "adb": "", "port": 8765, "key": ""}
+            "capture": "", "mic_output": "", "adb": "", "auto_usb": True, "port": 8765, "key": "",
+            "cam_enabled": False, "cam_res": "720p", "cam_fps": 30, "cam_quality": "medium", "cam_rotate": 0,
+            "cam_mirror": False, "cam_fit": "contain", "cam_virtual": True}
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
 
 async def ws_read(reader, limit=65536):
-    a, b = await reader.readexactly(2)
-    op, n = a & 15, b & 127
-    if not a & 0x80 or not b & 0x80: raise ConnectionError("bad frame")
-    if n == 126: n = struct.unpack(">H", await reader.readexactly(2))[0]
-    elif n == 127: n = struct.unpack(">Q", await reader.readexactly(8))[0]
-    if n > limit: raise ConnectionError("frame too large")
-    mask = await reader.readexactly(4)
-    data = await reader.readexactly(n)
-    if n:
-        m = np.frombuffer((mask * (n // 4 + 1))[:n], np.uint8)
-        data = (np.frombuffer(data, np.uint8) ^ m).tobytes()
-    return op, data
+    """One WebSocket message (fragments are joined). Control frames may arrive in between."""
+    st = reader.__dict__.setdefault("_frag", [bytearray(), None])     # survives control frames in between
+    while True:
+        msg, first = st
+        a, b = await reader.readexactly(2)
+        fin, op, n = a & 0x80, a & 15, b & 127
+        if not b & 0x80 or a & 0x70: raise ConnectionError("bad frame")
+        if n == 126: n = struct.unpack(">H", await reader.readexactly(2))[0]
+        elif n == 127: n = struct.unpack(">Q", await reader.readexactly(8))[0]
+        if op >= 8 and (not fin or n > 125): raise ConnectionError("bad control frame")
+        if n > limit - len(msg): raise ConnectionError("frame too large")
+        mask = await reader.readexactly(4)
+        data = await reader.readexactly(n)
+        if n:
+            m = np.frombuffer((mask * (n // 4 + 1))[:n], np.uint8)
+            data = (np.frombuffer(data, np.uint8) ^ m).tobytes()
+        if op >= 8: return op, data
+        if op:
+            if first is not None: raise ConnectionError("bad fragment")
+            first = st[1] = op
+        elif first is None: raise ConnectionError("bad fragment")
+        msg += data
+        if fin:
+            out = bytes(msg); msg.clear(); st[1] = None
+            return first, out
 
 def ws_frame(op, data):
     n = len(data)
@@ -34,6 +49,18 @@ def ws_frame(op, data):
     elif n < 65536: head = bytes([0x80 | op, 126]) + struct.pack(">H", n)
     else: head = bytes([0x80 | op, 127]) + struct.pack(">Q", n)
     return head + data
+
+DISCOVERY_PORT = 8764
+
+class Beacon(asyncio.DatagramProtocol):
+    """Tells an already paired phone where this PC is now. Replies only to someone
+    who knows our certificate pin, and only with the port number."""
+    def __init__(self, app): self.app = app
+    def connection_made(self, transport): self.transport = transport
+    def datagram_received(self, data, addr):
+        ip = ipaddress.ip_address(addr[0])
+        if (ip.is_private or ip.is_loopback) and data == b"HOBAB1 " + self.app.pin.encode():
+            self.transport.sendto(f"HOBAB1 {self.app.port}".encode(), addr)
 
 class Client:
     def __init__(self, writer, name, ip):
@@ -63,7 +90,10 @@ class App:
         self.resamplers = {}; self.buf = np.zeros((0, 2), np.float32)
         self.engine = audio.Engine(self._from_thread, demo)
         self.on_show = None
+        self.webcam = camera.Webcam(lambda: self.cfg, factory=camera.FakeCamera if demo else None)
+        self.cam_client = None
         self.pin = ""
+        self.usb = {"ok": False, "code": "checking"}
         if getattr(sys, "frozen", False) and self.cfg["autostart"]:
             system.set_autostart(True)          # keep startup entry pointing at this exe
         self.port = self.cfg["port"]
@@ -137,7 +167,8 @@ class App:
     def reply(self, w, body, ctype="application/json", status="200 OK"):
         if isinstance(body, (dict, list)): body = json.dumps(body).encode()
         elif isinstance(body, str): body = body.encode()
-        w.write((f"HTTP/1.1 {status}\r\nContent-Type: {ctype}; charset=utf-8\r\nContent-Length: {len(body)}\r\n"
+        if ctype.startswith("text/") or ctype == "application/json": ctype += "; charset=utf-8"
+        w.write((f"HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {len(body)}\r\n"
                  "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
                  "X-Frame-Options: DENY\r\nConnection: close\r\n\r\n").encode() + body)
 
@@ -152,6 +183,8 @@ class App:
             method, url, h = await self.request(reader)
             if url.path == "/ws" and h.get("upgrade", "").lower() == "websocket":
                 await self.websocket(reader, writer, url, h)
+            elif url.path == "/cam" and h.get("upgrade", "").lower() == "websocket":
+                await self.camera_ws(reader, writer, url, h)
             else:
                 name = "phone.html" if url.path == "/" else url.path.lstrip("/")
                 if name in ("phone.html", "common.css", "phone.js", "bubble.js", "worklet.js"):
@@ -162,18 +195,23 @@ class App:
                 asyncio.LimitOverrunError): pass
         finally: writer.close()
 
-    async def websocket(self, reader, writer, url, h):
+    def ws_auth(self, writer, url, h, full=False):
+        """Checks the pairing key and origin, then completes the handshake. Returns the query or None."""
         q = parse_qs(url.query)
         key = q.get("key", [""])[0]
-        if not secrets.compare_digest(key.encode(), self.cfg["key"].encode()) or len(self.clients) >= 8:
-            self.reply(writer, "forbidden", "text/plain", "403 Forbidden"); return
         origin = h.get("origin")
-        if origin and urlsplit(origin).netloc != h.get("host"):
-            self.reply(writer, "forbidden", "text/plain", "403 Forbidden"); return
+        if (not secrets.compare_digest(key.encode(), self.cfg["key"].encode()) or full
+                or (origin and urlsplit(origin).netloc != h.get("host"))):
+            self.reply(writer, "forbidden", "text/plain", "403 Forbidden"); return None
         acc = base64.b64encode(hashlib.sha1((h["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
         writer.write(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {acc}\r\n\r\n".encode())
         sock = writer.get_extra_info("socket")
         if sock: sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        return q
+
+    async def websocket(self, reader, writer, url, h):
+        q = self.ws_auth(writer, url, h, len(self.clients) >= 8)
+        if q is None: return
         c = Client(writer, q.get("name", ["Phone"])[0][:40], writer.get_extra_info("peername")[0])
         self.clients[c.id] = c
         self.push_config()
@@ -193,6 +231,38 @@ class App:
             self.clients.pop(c.id, None)
             if self.mic_owner == c.id: self.release_mic()
             self.sync_engine()
+
+    def cam_cfg(self):
+        c = self.cfg; w, h = camera.RES[c["cam_res"]]
+        return {"t": "cfg", "on": bool(c["cam_enabled"]), "w": w, "h": h, "fps": c["cam_fps"],
+                "q": camera.JPEG_Q[c["cam_quality"]]}
+
+    def push_cam(self):
+        if self.cam_client and not self.cam_client.is_closing():
+            self.cam_client.write(ws_frame(1, json.dumps(self.cam_cfg()).encode()))
+
+    async def camera_ws(self, reader, writer, url, h):
+        q = self.ws_auth(writer, url, h)
+        if q is None: return
+        old = self.cam_client
+        if old and not old.is_closing(): old.write(ws_frame(8, b"")); old.close()     # one camera phone at a time
+        self.cam_client = writer
+        self.webcam.begin(q.get("name", ["Phone"])[0][:40])
+        self.push_cam()
+        try:
+            while True:
+                op, data = await asyncio.wait_for(ws_read(reader, 6 << 20), 20)
+                if op == 8: break
+                if op == 9: writer.write(ws_frame(10, data))
+                elif op == 2:
+                    if self.cfg["cam_enabled"] and self.cam_client is writer: self.webcam.feed(data)
+                elif op == 1:
+                    m = json.loads(data)
+                    if m.get("t") == "rot" and self.cam_client is writer: self.webcam.set_rot(m.get("deg"))
+                    elif m.get("t") == "ping": writer.write(ws_frame(1, json.dumps({"t": "pong", "ts": m.get("ts")}).encode()))
+        finally:
+            if self.cam_client is writer:
+                self.cam_client = None; self.webcam.end()
 
     def message(self, c, m):
         t = m.get("t")
@@ -218,6 +288,7 @@ class App:
         return {"version": VERSION, "settings": {k: v for k, v in self.cfg.items() if k != "key"},
                 "links": self.links(), "level": self.level, "mic_level": self.mic_level,
                 "running": self.engine.running, "error": self.engine.error, "mic_error": self.engine.mic_error,
+                "usb": self.usb, "cam": self.webcam.snapshot(),
                 "clients": [{"id": c.id, "name": c.name, "ip": c.ip, "listening": c.listening, "mic": c.mic,
                              "quality": c.quality, "dropped": c.dropped, **c.stats} for c in self.clients.values()]}
 
@@ -228,12 +299,18 @@ class App:
             if k == "mode" and v not in ("audio", "mic", "both"): continue
             if k == "quality" and v not in audio.QUALITY: continue
             if k == "name": v = v.strip()[:40] or socket.gethostname()
+            if k == "cam_res" and v not in camera.RES: continue
+            if k == "cam_fps" and v not in (15, 24, 30): continue
+            if k == "cam_quality" and v not in camera.JPEG_Q: continue
+            if k == "cam_rotate" and v not in (0, 90, 180, 270): continue
+            if k == "cam_fit" and v not in ("contain", "cover"): continue
             if k == "autostart": system.set_autostart(v)
             self.cfg[k] = v
             if k == "quality":
                 for c in self.clients.values(): c.quality = v; c.json({"t": "quality", "q": v})
             if k == "mic_output" and self.mic_owner: self.engine.mic_start(v)
-        self.save(); self.push_config(); self.sync_engine()
+        if not self.cfg["cam_enabled"] or not self.cfg["cam_virtual"]: self.webcam.release()
+        self.save(); self.push_config(); self.push_cam(); self.sync_engine()
 
     async def handle_admin(self, reader, writer):
         try:
@@ -249,6 +326,10 @@ class App:
                     body = json.loads(await reader.readexactly(n)) if n else {}
                     p = url.path[5:]
                     if p == "state": self.reply(writer, self.state())
+                    elif p == "cam.jpg":
+                        jpg = self.webcam.preview
+                        if jpg: self.reply(writer, jpg, "image/jpeg")
+                        else: self.reply(writer, "", "text/plain", "204 No Content")
                     elif p == "devices": self.reply(writer, await asyncio.to_thread(self.engine.devices))
                     elif p == "settings" and method == "POST":
                         self.update_settings(body); self.reply(writer, self.state())
@@ -258,7 +339,8 @@ class App:
                         text = l["usb"] if which == "usb" else l["wifi"][min(int(which), len(l["wifi"]) - 1)]
                         self.reply(writer, qr.svg(text), "image/svg+xml")
                     elif p == "usb" and method == "POST":
-                        self.reply(writer, await asyncio.to_thread(system.usb_connect, self.port, self.cfg["adb"]))
+                        self.usb = await asyncio.to_thread(system.usb_connect, self.port, self.cfg["adb"])
+                        self.reply(writer, self.usb)
                     elif p == "show" and method == "POST":
                         if self.on_show: self.on_show()
                         self.reply(writer, {"app": "hobab"})
@@ -279,6 +361,23 @@ class App:
                 asyncio.LimitOverrunError): pass
         finally: writer.close()
 
+    async def usb_loop(self):
+        """While a phone is plugged in, keeps 'adb reverse' alive so the phone app can reach us over the cable."""
+        adb = ""
+        while True:
+            wait = 3
+            try:
+                if self.cfg["auto_usb"]:
+                    custom = self.cfg["adb"]
+                    if custom and Path(custom).is_file(): adb = custom
+                    elif not adb or not Path(adb).is_file():
+                        adb = await asyncio.to_thread(system.find_adb, "")
+                    if adb: self.usb = await asyncio.to_thread(system.usb_connect, self.port, "", adb)
+                    else: self.usb = {"ok": False, "code": "no_adb"}; wait = 15
+            except Exception as e:
+                self.usb = {"ok": False, "code": "failed", "detail": str(e)}
+            await asyncio.sleep(wait)
+
     async def serve(self, admin_port=0, ready=None):
         self.loop = asyncio.get_running_loop()
         crt, key = system.ensure_cert(self.dir, system.lan_ips())
@@ -294,6 +393,10 @@ class App:
         admin = await asyncio.start_server(self.handle_admin, "127.0.0.1", admin_port)
         port = admin.sockets[0].getsockname()[1]
         self.admin_url = f"http://127.0.0.1:{port}/#{self.admin_token}"
+        try:
+            await self.loop.create_datagram_endpoint(lambda: Beacon(self), local_addr=("0.0.0.0", DISCOVERY_PORT))
+        except OSError: pass               # port busy: scanning the QR still works
+        self._usb_task = asyncio.create_task(self.usb_loop())
         self.sync_engine()
         if ready: ready(self.admin_url)
         async with phone, admin:

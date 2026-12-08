@@ -17,6 +17,9 @@ label{display:block;color:var(--mute);font-size:12px;margin:10px 0 5px}
 <a class="btn primary" id="openapp" data-t="openapp" style="text-align:center;text-decoration:none" hidden></a>
 <div><canvas id="bubble"></canvas><button class="btn primary" id="play"></button></div>
 <div class="card" id="micCard" hidden><div class="row"><label for="mic" style="margin:0;font-size:14px;color:var(--text)" data-t="mic"></label><input type="checkbox" class="switch" id="mic"></div><div class="small mute" id="micmsg" role="status"></div></div>
+<div class="card" id="camCard"><h2 data-t="cam"></h2><video id="camv" muted playsinline style="width:100%;border-radius:14px;background:#000;aspect-ratio:16/9;object-fit:contain;margin-top:8px" hidden></video>
+<label data-t="camface"></label><div class="seg" id="camface"><button data-v="environment" data-t="camBack"></button><button data-v="user" data-t="camFront"></button></div>
+<button class="btn primary" id="camGo" style="width:100%;margin-top:12px"></button><div class="small mute" id="camMsg" role="status" style="margin-top:8px"></div></div>
 <div class="card"><div class="row"><h2 style="margin:0" data-t="health"></h2><span class="small" id="health"></span></div><canvas id="graph" style="margin-top:10px"></canvas>
 <div class="nums"><div><b id="nRate">0</b><span class="small mute">kbps</span></div><div><b id="nDelay">—</b><span class="small mute" data-t="delay"></span></div><div><b id="nGap">0</b><span class="small mute" data-t="gaps"></span></div></div></div>
 <div class="card"><label data-t="quality" style="margin-top:0"></label><div class="seg" id="quality"><button data-v="high" data-t="qH"></button><button data-v="medium" data-t="qM"></button><button data-v="low" data-t="qL"></button></div>

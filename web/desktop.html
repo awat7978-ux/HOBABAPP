@@ -26,6 +26,9 @@ label{display:block;margin:12px 0 5px;color:var(--mute);font-size:12px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:15px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border:0}.row>.field{max-width:280px}.row>.seg{min-width:220px}
 .narrow{max-width:720px;display:flex;flex-direction:column;gap:14px}
+.prev{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;object-fit:contain;display:block}
+.prevbox{position:relative}.prevbox .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#aaa}
+ol.steps{padding-inline-start:20px;display:flex;flex-direction:column;gap:6px}
 .alert{border-color:var(--bad);margin-bottom:14px}
 [hidden]{display:none!important}
 @media(max-width:1060px){.grid{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
@@ -33,6 +36,7 @@ label{display:block;margin:12px 0 5px;color:var(--mute);font-size:12px}
 <aside><div class="brand"><span class="logo"></span><span data-t="app"></span></div>
 <nav>
 <button data-p="player" class="on"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg><span data-t="player"></span></button>
+<button data-p="camera"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2.5"/><path d="M16 11l5-3v8l-5-3"/></svg><span data-t="camera"></span></button>
 <button data-p="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-t="settings"></span></button>
 <button data-p="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.01"/></svg><span data-t="about"></span></button>
 </nav>
@@ -62,6 +66,7 @@ label{display:block;margin:12px 0 5px;color:var(--mute);font-size:12px}
  <div class="col enter">
   <div class="card"><h2 data-t="connect"></h2>
    <div class="seg" id="link"><button data-v="wifi" data-t="wifi"></button><button data-v="usb">USB</button></div>
+   <div class="small" id="usbstate" role="status" style="margin-top:10px"></div>
    <select class="field" id="ips" style="margin-top:10px" dir="ltr"></select>
    <button class="btn primary" id="usbgo" style="margin-top:10px;width:100%" data-t="usbgo"></button>
    <div class="small" id="usbmsg" role="status" style="margin-top:8px"></div>
@@ -72,6 +77,29 @@ label{display:block;margin:12px 0 5px;color:var(--mute);font-size:12px}
  </div>
 </section>
 
+<section id="camera" class="grid enter" hidden>
+ <div class="col">
+  <div class="card"><div class="prevbox"><img class="prev" id="prev" alt=""><div class="ph" id="prevph"></div></div>
+   <div class="small" id="camline" role="status" style="margin-top:12px"></div></div>
+  <div class="card">
+   <div class="row"><span><span data-t="c_virtual"></span><br><span class="small mute" data-t="c_virtuald"></span></span><input type="checkbox" class="switch" data-k="cam_virtual"></div>
+   <div class="row"><span data-t="c_res"></span><div class="seg" id="cam_res"><button data-v="480p">480p</button><button data-v="720p">720p</button><button data-v="1080p">1080p</button></div></div>
+   <div class="row"><span data-t="c_fps"></span><div class="seg" id="cam_fps"><button data-v="15">15</button><button data-v="24">24</button><button data-v="30">30</button></div></div>
+   <div class="row"><span data-t="c_quality"></span><div class="seg" id="cam_quality"><button data-v="low" data-t="qL"></button><button data-v="medium" data-t="qM"></button><button data-v="high" data-t="qH"></button></div></div>
+   <div class="row"><span data-t="c_rotate"></span><div class="seg" id="cam_rotate"><button data-v="0">0°</button><button data-v="90">90°</button><button data-v="180">180°</button><button data-v="270">270°</button></div></div>
+   <div class="row"><span data-t="c_fit"></span><div class="seg" id="cam_fit"><button data-v="contain" data-t="c_contain"></button><button data-v="cover" data-t="c_cover"></button></div></div>
+   <div class="row"><span data-t="c_mirror"></span><input type="checkbox" class="switch" data-k="cam_mirror"></div>
+  </div>
+ </div>
+ <div class="col">
+  <div class="card"><div class="row" style="border:0;padding-top:0"><h2 data-t="c_enable" style="margin:0"></h2><input type="checkbox" class="switch" data-k="cam_enabled"></div>
+   <p class="small mute" data-t="c_via" style="margin-top:6px"></p></div>
+  <div class="card"><h2 data-t="c_how"></h2>
+   <ol class="steps small"><li data-t="c_s1"></li><li data-t="c_s2"></li><li data-t="c_s3"></li><li data-t="c_s4"></li></ol></div>
+  <div class="card"><h2 data-t="c_obs"></h2><p class="small mute" data-t="c_obsd"></p></div>
+ </div>
+</section>
+
 <section id="settings" class="narrow enter" hidden>
  <div class="card">
   <div class="row"><span data-t="language"></span><div class="seg" id="lang"><button data-v="fa">فارسی</button><button data-v="en">English</button></div></div>
@@ -79,6 +107,7 @@ label{display:block;margin:12px 0 5px;color:var(--mute);font-size:12px}
   <div class="row"><span data-t="dark"></span><input type="checkbox" class="switch" data-k="dark"></div>
   <div class="row"><span data-t="tray"></span><input type="checkbox" class="switch" data-k="minimize_tray"></div>
   <div class="row"><span data-t="autostart"></span><input type="checkbox" class="switch" data-k="autostart"></div>
+  <div class="row"><span data-t="autousb"></span><input type="checkbox" class="switch" data-k="auto_usb"></div>
  </div>
  <div class="card">
   <div class="row"><span><span data-t="cont"></span><br><span class="small mute" data-t="contd"></span></span><input type="checkbox" class="switch" data-k="continuous"></div>
@@ -89,7 +118,7 @@ label{display:block;margin:12px 0 5px;color:var(--mute);font-size:12px}
 
 <section id="about" class="narrow enter" hidden>
  <div class="card" style="text-align:center;padding:34px"><span class="logo" style="display:inline-block;width:70px;height:70px"></span>
-  <h1 data-t="app"></h1><p class="mute">v<span id="ver"></span></p><p data-t="aboutd" style="margin-top:12px"></p></div>
+  <h1 data-t="app"></h1><p class="mute">v<span id="ver"></span></p><p data-t="aboutd" style="margin-top:12px"></p><p data-t="by" style="margin-top:16px;font-weight:600"></p></div>
 </section>
 </main>
 <script src="bubble.js"></script><script src="desktop.js"></script></body></html>

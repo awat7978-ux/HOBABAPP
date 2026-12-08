@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <application android:label="حباب" android:icon="@drawable/ic_launcher" android:allowBackup="false"
+    <application android:name=".HobabApp" android:label="Hobab" android:icon="@drawable/ic_launcher" android:allowBackup="false"
         android:supportsRtl="true" android:theme="@style/App">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
@@ -23,7 +26,11 @@
                 <data android:scheme="hobab" android:host="connect" />
             </intent-filter>
         </activity>
+        <activity android:name=".ScanActivity" android:exported="false" android:screenOrientation="portrait"
+            android:theme="@style/zxing_CaptureTheme" />
         <service android:name=".AudioService" android:exported="false"
             android:foregroundServiceType="mediaPlayback|microphone" />
+        <service android:name=".CameraService" android:exported="false"
+            android:foregroundServiceType="camera" />
     </application>
 </manifest>

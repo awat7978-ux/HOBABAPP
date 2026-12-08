@@ -3,7 +3,7 @@ cd /d "%~dp0"
 if not exist .venv\Scripts\python.exe (echo Run install.bat first. & pause & exit /b 1)
 .venv\Scripts\python -m pip install pyinstaller || goto :err
 .venv\Scripts\python make_icon.py || goto :err
-.venv\Scripts\python -m PyInstaller --noconfirm --windowed --name Hobab --icon hobab.ico --add-data "web;web" --collect-all pyaudiowpatch --collect-all webview main.py || goto :err
+.venv\Scripts\python -m PyInstaller --noconfirm --windowed --name Hobab --icon hobab.ico --add-data "web;web" --collect-all pyaudiowpatch --collect-all webview --collect-all pyvirtualcam main.py || goto :err
 set "TARGET=%LOCALAPPDATA%\Programs\Hobab"
 robocopy "dist\Hobab" "%TARGET%" /MIR /R:1 /W:1 >nul
 if errorlevel 8 (echo Close Hobab from the tray, then run this again. & goto :err)

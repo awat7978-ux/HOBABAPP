@@ -2,6 +2,10 @@
 <style>
 main{max-width:460px;margin:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:12px}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tools{display:flex;gap:8px}.tools .btn{height:44px;min-width:48px;display:grid;place-items:center}
+.tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+summary{margin-top:10px;cursor:pointer}
+pre{white-space:pre-wrap;word-break:break-all;font:11px/1.5 monospace;direction:ltr;text-align:left;max-height:240px;overflow:auto;margin-top:10px;color:var(--mute)}
 #bubble{width:100%;height:260px;display:block}
 .big{width:100%;padding:15px;font-size:16px;border-radius:18px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -12,9 +16,15 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:28px;height:28px;b
 label{display:block;color:var(--mute);font-size:12px;margin:10px 0 5px}
 [hidden]{display:none!important}
 </style></head><body><main class="enter">
-<header><div><b id="pc">حباب</b><div class="small mute"><span class="dot" id="dot"></span><span id="status"></span></div></div><button class="btn" id="lang">EN</button></header>
+<header><div><b id="pc">Hobab</b><div class="small mute"><span class="dot" id="dot"></span><span id="status" role="status"></span></div></div><div class="tools"><button class="btn" id="cam" aria-label="Scan QR"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button class="btn" id="lang">EN</button></div></header>
+<div class="card" id="crash" hidden style="border-color:var(--bad)"><div class="row"><b data-t="crashTitle"></b><span style="display:flex;gap:6px"><button class="btn small" id="crashCopy" data-t="copy"></button><button class="btn small" id="crashClear" data-t="clear"></button></span></div><pre id="crashText"></pre></div>
 <div><canvas id="bubble"></canvas><button class="btn primary big" id="play"></button></div>
-<div class="card" id="pair"><p class="small mute" data-t="pairhelp"></p><label for="link" data-t="link"></label><input class="field" id="link" dir="ltr" autocomplete="off" placeholder="https://192.168.1.5:8765/#…"></div>
+<div class="card" id="saved"><div class="row"><div><div class="small mute" data-t="saved"></div><b id="savedName" dir="auto"></b><div class="small mute" id="savedAddr" dir="ltr"></div></div><button class="btn small" id="forget" data-t="forget"></button></div>
+<div class="row" style="margin-top:14px"><span data-t="auto"></span><input type="checkbox" class="switch" id="auto"></div></div>
+<div class="card" id="pair"><p class="small mute" data-t="pairhelp"></p><details><summary class="small mute" data-t="manual"></summary><label for="link" data-t="link"></label><input class="field" id="link" dir="ltr" autocomplete="off" placeholder="https://192.168.1.5:8765/#…"><button class="btn big" id="manualgo" data-t="start" style="margin-top:8px;font-size:14px"></button></details></div>
+<div class="card" id="camCard"><h2 data-t="camTitle"></h2><p class="small mute" data-t="camHelp" style="margin-top:4px"></p>
+<label data-t="camface"></label><div class="seg" id="camface"><button data-v="back" data-t="camBack"></button><button data-v="front" data-t="camFront"></button></div>
+<button class="btn primary big" id="camGo" style="margin-top:12px;font-size:15px"></button><div class="small" id="camStatus" role="status" style="margin-top:8px"></div></div>
 <div class="card" id="micCard" hidden><div class="row"><span data-t="mic"></span><input type="checkbox" class="switch" id="mic"></div></div>
 <div class="card"><div class="row"><h2 style="margin:0" data-t="health"></h2><span class="small" id="health"></span></div><canvas id="graph" style="margin-top:10px"></canvas>
 <div class="nums"><div><b id="nRate">0</b><span class="small mute">kbps</span></div><div><b id="nDelay">—</b><span class="small mute" data-t="delay"></span></div><div><b id="nGap">0</b><span class="small mute" data-t="gaps"></span></div></div></div>
@@ -23,9 +33,10 @@ label{display:block;color:var(--mute);font-size:12px;margin:10px 0 5px}
 <label for="vol" data-t="volume"></label><input type="range" id="vol" min="0" max="100">
 <label for="name" data-t="name"></label><input class="field" id="name" maxlength="40" dir="auto"></div>
 <div class="card" id="batt"><p class="small mute" data-t="batt"></p><button class="btn big" id="battbtn" data-t="battbtn" style="margin-top:10px;font-size:14px"></button></div>
+<div class="card" style="text-align:center"><b>Hobab</b> <span class="mute small" id="ver"></span><p class="small mute" data-t="by" style="margin-top:6px"></p></div>
 </main><script src="bubble.js"></script><script>
-const L={fa:{start:'اتصال',stop:'قطع اتصال',off:'قطع',connecting:'در حال اتصال…',on:'متصل',fail:'وصل نمی‌شود. QR را دوباره اسکن کنید.',pairhelp:'QR کامپیوتر را با دوربین گوشی اسکن کنید و در صفحه‌ی باز شده «باز کردن در برنامه» را بزنید. یا لینک را اینجا بچسبانید.',link:'لینک اتصال',badlink:'لینک درست نیست.',mic:'میکروفون گوشی برای کامپیوتر',health:'وضعیت انتقال',good:'بدون اختلال',unstable:'کمی اختلال',poor:'اختلال زیاد',waiting:'منتظر اتصال',silent:'کامپیوتر ساکت است',delay:'بافر (ms)',gaps:'قطعی',quality:'کیفیت',qH:'عالی',qM:'متوسط',qL:'کم',buffer:'تعادل تأخیر و پایداری',bFast:'کم‌تأخیر',bMid:'متعادل',bSafe:'پایدار',volume:'بلندی صدای حباب',name:'نام این گوشی (از اتصال بعدی)',batt:'اگر با صفحه‌ی خاموش قطع شد، در تنظیمات باتریِ برنامه گزینه‌ی «بدون محدودیت» را انتخاب کنید.',battbtn:'باز کردن تنظیمات برنامه',audioerr:'خطای پخش صدا',micerr:'میکروفون در دسترس نیست'},
-en:{start:'Connect',stop:'Disconnect',off:'Disconnected',connecting:'Connecting…',on:'Connected',fail:"Can't connect. Scan the QR again.",pairhelp:'Scan the PC QR with your camera, then tap “Open in app” on the page. Or paste the link here.',link:'Pairing link',badlink:'Invalid link.',mic:'Use phone as PC mic',health:'Stream health',good:'Stable',unstable:'Slight glitches',poor:'Unstable',waiting:'Waiting',silent:'PC is silent',delay:'Buffer (ms)',gaps:'Gaps',quality:'Quality',qH:'High',qM:'Medium',qL:'Low',buffer:'Delay vs. stability',bFast:'Fast',bMid:'Balanced',bSafe:'Stable',volume:'Hobab volume',name:'Phone name (next connect)',batt:'If it stops with the screen off, set the app battery usage to “Unrestricted”.',battbtn:'Open app settings',audioerr:'Audio playback error',micerr:'Microphone unavailable'}};
+const L={fa:{crashTitle:'خطای آخر برنامه',copy:'کپی',clear:'پاک کردن',by:'ساخته‌شده توسط آوات فتحی آذر',rescan:'کد اتصال عوض شده. QR را دوباره اسکن کنید.',quick:'اتصال فوری',scan:'اسکن QR با دوربین',saved:'کامپیوتر ذخیره‌شده',forget:'فراموش کن',auto:'با باز شدن برنامه خودکار وصل شود',manual:'وارد کردن دستی لینک',start:'اتصال',stop:'قطع اتصال',off:'قطع',connecting:'در حال اتصال…',on:'متصل',fail:'کامپیوتر پیدا نشد. Hobab روی کامپیوتر باز است؟',pairhelp:'دکمه‌ی اسکن را بزنید و QR برنامه‌ی کامپیوتر را در کادر بگیرید. فقط بار اول لازم است.',link:'لینک اتصال',badlink:'لینک درست نیست.',mic:'میکروفون گوشی برای کامپیوتر',health:'وضعیت انتقال',good:'بدون اختلال',unstable:'کمی اختلال',poor:'اختلال زیاد',waiting:'منتظر اتصال',silent:'کامپیوتر ساکت است',delay:'بافر (ms)',gaps:'قطعی',quality:'کیفیت',qH:'عالی',qM:'متوسط',qL:'کم',buffer:'تعادل تأخیر و پایداری',bFast:'کم‌تأخیر',bMid:'متعادل',bSafe:'پایدار',volume:'بلندی صدا',name:'نام این گوشی (از اتصال بعدی)',batt:'اگر با صفحه‌ی خاموش قطع شد، در تنظیمات باتریِ برنامه گزینه‌ی «بدون محدودیت» را انتخاب کنید.',battbtn:'باز کردن تنظیمات برنامه',audioerr:'خطای پخش صدا',micerr:'میکروفون در دسترس نیست',camTitle:'دوربین کامپیوتر',camHelp:'گوشی را به‌عنوان وبکم کامپیوتر استفاده کنید. روی کامپیوتر «حالت دوربین» را روشن کنید. با وای‌فای و کابل USB کار می‌کند.',camface:'کدام دوربین',camBack:'پشت',camFront:'جلو',camGo:'شروع دوربین',camStopT:'توقف دوربین',camWaitPc:'روی کامپیوتر «حالت دوربین» را روشن کنید.',camLive:'در حال ارسال تصویر',camConn:'در حال اتصال…',camErrPerm:'اجازه‌ی دوربین داده نشد.',camErr:'خطای دوربین'},
+en:{crashTitle:'Last app error',copy:'Copy',clear:'Clear',by:'Made by Avat Fathi Azar',rescan:'Pairing code changed. Scan the QR again.',quick:'Quick connect',scan:'Scan QR with camera',saved:'Saved computer',forget:'Forget',auto:'Connect when the app opens',manual:'Enter link manually',start:'Connect',stop:'Disconnect',off:'Disconnected',connecting:'Connecting…',on:'Connected',fail:"PC not found. Is Hobab open on it?",pairhelp:'Tap scan and point at the QR on your PC. Needed only the first time.',link:'Pairing link',badlink:'Invalid link.',mic:'Use phone as PC mic',health:'Stream health',good:'Stable',unstable:'Slight glitches',poor:'Unstable',waiting:'Waiting',silent:'PC is silent',delay:'Buffer (ms)',gaps:'Gaps',quality:'Quality',qH:'High',qM:'Medium',qL:'Low',buffer:'Delay vs. stability',bFast:'Fast',bMid:'Balanced',bSafe:'Stable',volume:'Volume',name:'Phone name (next connect)',batt:'If it stops with the screen off, set the app battery usage to “Unrestricted”.',battbtn:'Open app settings',audioerr:'Audio playback error',micerr:'Microphone unavailable',camTitle:'PC camera',camHelp:'Use the phone as a webcam for your PC. Turn on Camera mode on the PC. Works over Wi-Fi and USB cable.',camface:'Which camera',camBack:'Back',camFront:'Front',camGo:'Start camera',camStopT:'Stop camera',camWaitPc:'Turn on Camera mode on the PC.',camLive:'Sending video',camConn:'Connecting…',camErrPerm:'Camera permission denied.',camErr:'Camera error'}};
 const $=s=>document.querySelector(s),bubble=new Bubble($('#bubble'));
 let S=JSON.parse(App.state()),T,hist=Array(60).fill(0),bad=Array(60).fill(0),lastGap=0;
 function text(){T=L[S.lang];const h=document.documentElement;h.lang=S.lang;h.dir=S.lang==='fa'?'rtl':'ltr';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t]);$('#lang').textContent=S.lang==='fa'?'EN':'فا'}
@@ -33,16 +44,28 @@ segment($('#quality'),v=>App.set('quality',v));segment($('#buffer'),v=>App.set('
 $('#vol').value=S.volume;$('#vol').oninput=e=>App.set('volume',e.target.value);
 $('#name').value=S.name;$('#name').onchange=e=>App.set('name',e.target.value.trim());$('#link').value=S.link;
 $('#lang').onclick=()=>{S.lang=S.lang==='fa'?'en':'fa';App.set('lang',S.lang);text();paint()};
-$('#play').onclick=()=>{if(S.running)App.stop();else if(!App.start($('#link').value))$('#status').textContent=T.badlink};
+$('#play').onclick=()=>{if(S.running)App.stop();else if(S.link)App.start(S.link);else App.scan()};
+$('#cam').onclick=()=>App.scan();$('#forget').onclick=()=>{App.forget();$('#link').value=''};
+$('#auto').onchange=e=>App.set('auto',String(e.target.checked));
+$('#crashCopy').onclick=()=>App.copy(S.crash);$('#crashClear').onclick=()=>App.clearCrash();
+$('#manualgo').onclick=()=>{if(!App.start($('#link').value))$('#status').textContent=T.badlink};
 $('#mic').onchange=e=>{App.mic(e.target.checked);e.target.checked=S.mic};
 $('#battbtn').onclick=()=>App.battery();
+segment($('#camface'),v=>App.camFront(v==='front'));
+$('#camGo').onclick=()=>App.cam(!S.camRunning);
 let shown='';
-function paint(){const st=!S.running?'off':S.connected?'on':S.error==='connect'?'fail':'connecting';
-  $('#status').textContent=S.error==='audio'?T.audioerr:S.error==='mic'?T.micerr:T[st];$('#dot').className='dot '+(st==='on'?'ok':st==='connecting'?'warn':st==='fail'?'bad':'');
-  $('#pc').textContent=S.pc||'حباب';$('#play').textContent=S.running?T.stop:T.start;$('#pair').hidden=S.running;$('#batt').hidden=S.battery;
+function camPaint(){
+  const m=!S.camRunning?'':S.camError==='permission'?T.camErrPerm:S.camError.startsWith('camera')||S.camError==='nocamera'?T.camErr+': '+S.camError:!S.camConnected?T.camConn:!S.camOn?T.camWaitPc:T.camLive+' · '+S.camW+'×'+S.camH+' · '+S.camFps+' fps'+(S.usb?' · USB':'');
+  $('#camGo').textContent=S.camRunning?T.camStopT:T.camGo;$('#camStatus').textContent=m;$('#camStatus').dir='auto'}
+function paint(){camPaint();const st=!S.running?'off':S.connected?'on':S.error==='connect'?'fail':S.error==='rescan'?'rescan':'connecting';
+  $('#status').textContent=S.error==='audio'?T.audioerr:S.error==='mic'?T.micerr:T[st]+(st==='on'&&S.usb?' · USB':'');$('#dot').className='dot '+(st==='on'?'ok':st==='connecting'?'warn':st==='fail'||st==='rescan'?'bad':'');
+  $('#pc').textContent=(S.running&&S.pc)||'Hobab';$('#play').textContent=S.running?T.stop:S.link?T.quick:T.scan;$('#pair').hidden=S.running||!!S.link;
+  $('#saved').hidden=!S.link;$('#savedName').textContent=S.savedPc||'PC';$('#auto').checked=S.auto;
+  let addr='';try{const u=new URL(S.link);addr=u.hostname==='localhost'?'USB':u.hostname}catch{}$('#savedAddr').textContent=addr;$('#ver').textContent='v'+(S.version||'');
+  $('#crash').hidden=!S.crash;if(S.crash&&$('#crashText').textContent!==S.crash)$('#crashText').textContent=S.crash;$('#batt').hidden=S.battery;
   $('#micCard').hidden=!S.connected||S.mode==='audio';$('#mic').checked=S.mic;$('#nRate').textContent=S.kbps;$('#nDelay').textContent=S.connected&&S.kbps?S.buffer:'—';$('#nGap').textContent=S.gaps}
 setInterval(()=>{const wasLink=S.link,lang=S.lang;S=JSON.parse(App.state());S.lang=lang;if(S.link!==wasLink)$('#link').value=S.link;
-  bubble.set(S.level);const k=S.quality+S.base;if(k!==shown){shown=k;$('#quality').set(S.quality);$('#buffer').set(String(S.base))}paint()},100);
+  bubble.set(S.level);const k=S.quality+S.base;if(k!==shown){shown=k;$('#camface').set(S.camFront?'front':'back');$('#quality').set(S.quality);$('#buffer').set(String(S.base))}paint()},100);
 setInterval(()=>{const total=S.gaps+S.dropped,fresh=Math.max(0,total-lastGap);lastGap=total;hist.push(S.kbps);hist.shift();bad.push(fresh);bad.shift();
   const n=bad.slice(-10).reduce((a,b)=>a+b,0),h=!S.connected?['waiting','']:!S.kbps?['silent','']:n===0&&S.rtt<150?['good','ok']:n<4?['unstable','warn']:['poor','bad'];
   $('#health').innerHTML='<span class="dot '+h[1]+'"></span>';$('#health').append(T[h[0]]);chart($('#graph'),hist,1700,bad)},1000);
